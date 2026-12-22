@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>معلومات الجهاز والاتصال</title>
+  <style>
+    body { font-family: sans-serif; padding: 24px; background: #111; color: #eee; }
+    button { padding: 12px 20px; font-size: 16px; margin: 6px; cursor: pointer; }
+    .box { background: #1e1e1e; padding: 16px; border-radius: 8px; margin-top: 14px; line-height: 1.9; }
+  </style>
+</head>
+<body>
+  <h2>مشاركة معلومات الجهاز</h2>
+  <p>بالضغط على «أوافق»، سيتم عرض وإرسال البيانات المتاحة في المتصفح.</p>
+  <button id="agreeBtn">أوافق</button>
+  <button id="declineBtn">أرفض</button>
+  <div id="output" class="box">في انتظار قرارك...</div>
+
+  <script>
+    const EMAIL = "YOUR_EMAIL@gmail.com";
+    const out = document.getElementById("output");
+
+    async function getLocationAndISP() {
+      try {
+        const res = await fetch("https://ipwho.is/");
+        const d = await res.json();
+        if (!d.success) return { country: "غير متاح", city: "غير متاح", isp: "غير متاح", ip: "غير متاح" };
+        return {
+          ip: d.ip || "غير متاح",
+          country: d.country || "غير متاح",
+          city: d.city || "غير متاح",
+          isp: d.connection?.isp || d.connection?.org || "غير متاح"
+        };
+      } catch {
+        return { country: "تعذر الجلب", city: "تعذر الجلب", isp: "تعذر الجلب", ip: "تعذر الجلب" };
+      }
+    }
+
+    async function getBattery() {
+      if (!navigator.getBattery) return "غير مدعوم في هذا المتصفح";
+      try {
+        const b = await navigator.getBattery();
+        return `${Math.round(b.level * 100)}% (${b.charging ? "يشحن" : "لا يشحن"})`;
+      } catch {
+        return "تعذر القراءة";
+      }
+    }
+
+    document.getElementById("agreeBtn").addEventListener("click", async () => {
+      out.textContent = "جاري جمع البيانات...";
+      const [loc, battery] = await Promise.all([getLocationAndISP(), getBattery()]);
+
+      const data = {
+        الدولة: loc.country,
+        المدينة: loc.city,
+        اسم_الهاتف_المتاح: navigator.userAgent,
+        البطارية: battery,
+        اسم_الشبكة_WiFi: "غير متاح في المتصفح",
+        الشركة_المزودة_ISP: loc.isp,
+        IP: loc.ip,
+        الوقت: new Date().toLocaleString()
+      };
+
+      out.innerHTML = `
+        <div><strong>الدولة:</strong> ${data.الدولة}</div>
+        <div><strong>المدينة:</strong> ${data.المدينة}</div>
+        <div><strong>البطارية:</strong> ${data.البطارية}</div>
+        <div><strong>الشركة المزودة (ISP):</strong> ${data.الشركة_المزودة_ISP}</div>
+        <div><strong>اسم الشبكة (Wi-Fi):</strong> ${data.اسم_الشبكة_WiFi}</div>
+        <div><strong>IP:</strong> ${data.IP}</div>
+        <div><strong>معلومات المتصفح/الجهاز:</strong> ${data.اسم_الهاتف_المتاح}</div>
+        <div><strong>الوقت:</strong> ${data.الوقت}</div>
+      `;
+
+      try {
+        await fetch(`https://formsubmit.co/ajax/${EMAIL}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(data)
+        });
+        alert("تم الإرسال إلى بريدك.");
+      } catch {
+        alert("تم العرض على الشاشة، لكن فشل الإرسال.");
+      }
+    });
+
+    document.getElementById("declineBtn").addEventListener("click", () => {
+      out.textContent = "تم الرفض. لن يتم إرسال أي بيانات.";
+    });
+  </script>
+</body>
+</html>
